@@ -304,7 +304,8 @@ class Trading212Client(HistoryMixin):
         """Login with the stored ``loginToken`` (``POST /rest/v4/login/token``).
 
         If the server asks for 2FA, ``otp`` is sent, or a code generated from
-        ``config.totp_secret`` (as the web app does, with ``rememberDevice: false``).
+        ``config.totp_secret``, with ``rememberDevice`` from ``config.remember_device``
+        (default false, as the web app does).
         """
         token = token or self._login_token
         if not token:
@@ -321,7 +322,7 @@ class Trading212Client(HistoryMixin):
             if not isinstance(err, TwoFactorRequired) or not (otp or self.config.totp_secret):
                 raise err
             auth_log.info("Token login needs 2FA – sending %s code.", "the given" if otp else "a TOTP")
-            body["twoFactorAuth"] = {"rememberDevice": False,
+            body["twoFactorAuth"] = {"rememberDevice": bool(self.config.remember_device),
                                      "authenticationCode": otp or totp(self.config.totp_secret)}
             resp = self._request("POST", "/rest/v4/login/token", headers=self._login_headers(),
                                  json_body=body, base=live)

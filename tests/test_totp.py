@@ -40,9 +40,10 @@ def test_totp_rfc6238():
 class Server(requests.Session):
     """Session expired; cookie re-auth and token login need 2FA."""
 
-    def __init__(self):
+    def __init__(self, remember_device=False):
         super().__init__()
         self.calls = []
+        self.remember_device = remember_device
 
     def request(self, method, url, headers=None, params=None, json=None, timeout=None, **kw):
         path = url.split(".com", 1)[1]
@@ -56,7 +57,7 @@ class Server(requests.Session):
             assert json["token"] == "tok-1"
             if "twoFactorAuth" not in json:
                 return _resp(403, TWO_FA, url)
-            assert json["twoFactorAuth"]["rememberDevice"] is False
+            assert json["twoFactorAuth"]["rememberDevice"] is self.remember_device
             # current or previous 30 s window (the test may cross a boundary)
             assert json["twoFactorAuth"]["authenticationCode"] in (
                 totp(RFC_SECRET), totp(RFC_SECRET, at=time.time() - 30))
@@ -64,9 +65,10 @@ class Server(requests.Session):
         return _resp(404, {"code": "NotFound"}, url)
 
 
-def _client(tmp, secret):
-    srv = Server()
-    t = Trading212Client(Config(session_file=Path(tmp) / "s.json", totp_secret=secret), session=srv)
+def _client(tmp, secret, remember_device=False):
+    srv = Server(remember_device)
+    t = Trading212Client(Config(session_file=Path(tmp) / "s.json", totp_secret=secret,
+                                remember_device=remember_device), session=srv)
     t._login_token = "tok-1"
     t.account_id, t.account_ids = 111, {"LIVE": 111}
     t.http.cookies.set("LOGIN_TOKEN", "cookie", domain=".trading212.com")
@@ -80,6 +82,14 @@ def test_relogin_with_totp():
         assert t.validate_session()
         paths = [p for p, _ in srv.calls]
         assert paths.count("/rest/v4/login/token") == 2              # without, then with 2FA
+
+
+def test_relogin_with_totp_remember_device():
+    with tempfile.TemporaryDirectory() as tmp:
+        t, srv = _client(tmp, RFC_SECRET, remember_device=True)
+        t.ensure_login()
+        sent = [j for p, j in srv.calls if p == "/rest/v4/login/token" and j and "twoFactorAuth" in j]
+        assert sent and sent[0]["twoFactorAuth"]["rememberDevice"] is True
 
 
 def test_relogin_without_totp_fails():

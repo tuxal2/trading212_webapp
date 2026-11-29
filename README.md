@@ -102,7 +102,8 @@ all devices, …).
 **2FA on renewal:** shortly after a login the renewal works without 2FA, later
 Trading212 asks for a 2FA code again – unless the device is trusted, which needs an
 identity re-check and can replace the device trusted so far (e.g. your phone). So the
-client does not try that (`remember_device = false`). Instead, give it your
+client does not try that by default (`remember_device = false`; with `true` the 2FA step of the
+token login asks Trading212 to trust the device – only for testing). Instead, give it your
 authenticator secret and it sends the 2FA code itself:
 
 ```toml
