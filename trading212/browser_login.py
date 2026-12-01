@@ -524,8 +524,19 @@ def _login_chromium(client, timeout_s, profile_dir, channel, executable_path, pr
 
 def camoufox_options(profile_dir: Path | None, geoip: bool = True, headless: bool | str = False) -> dict:
     """Options for ``Camoufox(...)``: window (or headless / virtual display), human-like input,
-    German locale, own profile."""
+    German locale, own profile.
+
+    ``$T212_CAMOUFOX_OS`` (``windows``, ``macos``, ``linux`` or a comma list) pins the operating
+    system Camoufox pretends to be – needed when the fonts of the other systems were removed to
+    make a container image smaller. Unset: Camoufox picks one at random.
+    """
     opts: dict = {"headless": headless, "humanize": True, "locale": "de-DE", "geoip": geoip}
+    pinned = [v.strip().lower() for v in os.environ.get("T212_CAMOUFOX_OS", "").split(",") if v.strip()]
+    if pinned:
+        bad = [v for v in pinned if v not in ("windows", "macos", "linux")]
+        if bad:
+            raise Trading212Error(f"T212_CAMOUFOX_OS must be windows, macos or linux, not {', '.join(bad)}")
+        opts["os"] = pinned[0] if len(pinned) == 1 else pinned
     if profile_dir:
         cf_dir = profile_dir.with_name(profile_dir.name + "-camoufox")
         cf_dir.mkdir(parents=True, exist_ok=True)

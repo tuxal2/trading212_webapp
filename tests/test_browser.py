@@ -67,6 +67,18 @@ def test_camoufox_channel_and_options(tmp_path):
     assert "persistent_context" not in bl.camoufox_options(None)
 
 
+def test_camoufox_os_pinned_by_env(monkeypatch):
+    monkeypatch.delenv("T212_CAMOUFOX_OS", raising=False)
+    assert "os" not in bl.camoufox_options(None)                               # random by default
+    monkeypatch.setenv("T212_CAMOUFOX_OS", "Windows")
+    assert bl.camoufox_options(None)["os"] == "windows"
+    monkeypatch.setenv("T212_CAMOUFOX_OS", "windows, linux")
+    assert bl.camoufox_options(None)["os"] == ["windows", "linux"]
+    monkeypatch.setenv("T212_CAMOUFOX_OS", "android")
+    with pytest.raises(Trading212Error, match="android"):
+        bl.camoufox_options(None)
+
+
 def test_camoufox_login_retries_without_geoip(tmp_path, monkeypatch):
     import sys
     import types
